@@ -6,6 +6,7 @@ struct SettingsPane: View {
     @ObservedObject private var presetStore = PresetStore.shared
     @ObservedObject private var languages = LanguageStore.shared
     @ObservedObject private var reminders = ReminderStore.shared
+    @ObservedObject private var sleepGate = SleepGateController.shared
     @AppStorage(MainWindowRouter.alwaysOnTopKey) private var alwaysOnTop = false
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -18,6 +19,7 @@ struct SettingsPane: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     general
+                    sleepGateSection
                     voice
                     presets
                     about
@@ -67,6 +69,41 @@ struct SettingsPane: View {
                 )
             }
         }
+    }
+
+    private var sleepGateSection: some View {
+        FormSection(
+            title: L("睡眠守门", "Sleep gate"),
+            footer: L("就寝时间前 5 分钟弹窗提醒，到点电脑自动休眠。仅夜间就寝生效，Chivvy 需保持运行。",
+                      "A popup 5 minutes before bedtime, then this Mac goes to sleep at bedtime. Nights only; Chivvy must be running.")
+        ) {
+            FormRow(label: L("到点休眠", "Sleep at bedtime"), divider: false) {
+                Toggle(L("到点休眠", "Sleep at bedtime"), isOn: $sleepGate.isEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.brandSwitch)
+            }
+            FormRow(label: L("就寝时间", "Bedtime")) {
+                DatePicker("", selection: bedtimeBinding, displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+            }
+        }
+    }
+
+    /// The picker edits a Date; the gate stores hour + minute
+    private var bedtimeBinding: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(bySettingHour: sleepGate.bedtimeHour,
+                                       minute: sleepGate.bedtimeMinute,
+                                       second: 0, of: Date()) ?? Date()
+            },
+            set: { newValue in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+                if let hour = parts.hour, let minute = parts.minute {
+                    sleepGate.setBedtime(hour: hour, minute: minute)
+                }
+            }
+        )
     }
 
     private var voice: some View {

@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarManager = MenuBarManager(timerManager: TimerManager.shared)
         NotificationManager.shared.requestPermission()
         ReminderScheduler.shared.start()
+        SleepGateController.shared.start()
         VoiceReminderController.shared.start()
 
         // Open windows rebuild themselves (LanguageRoot); these parts live outside SwiftUI

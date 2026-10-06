@@ -65,6 +65,24 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// The gate ran but couldn't sleep the Mac; surfaced so the failure isn't silent
+    func sendSleepGateFailure() {
+        let content = UNMutableNotificationContent()
+        content.title = L("睡眠守门：没能让电脑休眠", "Sleep gate: couldn't put this Mac to sleep")
+        content.body = L("休眠命令执行失败，今晚不再重试。", "The sleep command failed; it won't retry tonight.")
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "sleepGateFailed",
+            content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
+        )
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error {
+                print("Sleep gate failure notification error: \(error)")
+            }
+        }
+    }
+
     private func stopAllSounds() {
         soundOwners.removeAll()
         soundTimer?.invalidate()
