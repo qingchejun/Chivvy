@@ -10,7 +10,7 @@
 
 ## 中文
 
-Chivvy（原名 Tick）是一个简洁的 macOS 菜单栏小工具：倒计时 + 每日弹窗提醒，支持语音添加。
+Chivvy（原名 Tick）是一个简洁的 macOS 菜单栏小工具：倒计时 + 每日弹窗提醒 + 睡眠守门，支持语音添加。
 
 *chivvy* /ˈtʃɪvi/：不停地催人去做某事，直到做完为止。这正是它的提醒方式：弹窗盖在所有窗口之上，全屏应用里也能看到，只能推迟有限几次。
 
@@ -37,6 +37,13 @@ Chivvy（原名 Tick）是一个简洁的 macOS 菜单栏小工具：倒计时 +
 - Chivvy 没有运行时，由系统通知兜底
 - 主窗口的提醒页：集中查看所有提醒，单条开关、编辑，批量开启/关闭/删除
 
+**睡眠守门**
+- 设一个就寝时间（默认 23:30）：提前 5 分钟弹窗预告，到点弹 10 秒倒计时，然后让电脑真的休眠——是执行，不只是提醒
+- 倒计时卡片上有「今晚不休眠」，每晚可用一次；用过或睡过之后，当晚不再重复
+- 就寝时电脑正在睡眠的话，10 分钟内唤醒仍会补执行；更晚唤醒或第二天早上开盖都不会触发
+- 事后才打开开关、或把时间改到已过去的时刻，不会追溯触发休眠
+- 设置页和菜单栏都能开关、改时间；默认关闭，仅在 Chivvy 运行时生效
+
 **语音输入**
 - 在任何地方按 **⌃⌘R**，说一句话：
   - 说相对时间（"一分钟后提醒我睡觉"）：直接开始倒计时
@@ -47,6 +54,7 @@ Chivvy（原名 Tick）是一个简洁的 macOS 菜单栏小工具：倒计时 +
 **菜单栏**
 - 快速开始预设或自定义分钟，可带备注
 - 查看每条提醒，直接开关
+- 睡眠守门的开关和就寝时间直接改
 - 运行中的倒计时可直接暂停/取消，语音输入和提醒管理一键直达
 
 **其他**
@@ -128,6 +136,7 @@ Sources/Chivvy/
 ├── NotificationManager.swift           系统通知和提醒铃声
 ├── DailyReminder.swift                 提醒数据和调度逻辑
 ├── ReminderScheduler.swift             到点触发、稍后提醒、睡眠唤醒处理
+├── SleepGate.swift, SleepGateSchedule.swift  睡眠守门：到点让电脑休眠
 ├── ReminderParser.swift                理解说的话
 ├── SpeechCapture.swift                 麦克风和语音识别
 ├── VoiceReminder.swift                 语音浮窗和流程
@@ -135,7 +144,16 @@ Sources/Chivvy/
 └── Localization.swift                  中英文文案
 ```
 
-运行测试：`./Tests/run.sh`。覆盖提醒调度、句子解析、快捷键处理、语言切换和弹窗文案，共 451 条断言。
+运行测试：`./Tests/run.sh`。覆盖提醒调度、睡眠守门时间逻辑、句子解析、快捷键处理、语言切换和弹窗文案，共 482 条断言。
+
+### 更新日志 (v3.2)
+
+- **睡眠守门**：设一个就寝时间（默认 23:30），提前 5 分钟弹窗预告，到点弹 10 秒倒计时，然后让电脑休眠——是执行，不只是提醒
+- 倒计时卡片上有「今晚不休眠」，每晚可用一次；用过或睡过之后，当晚不再重复
+- 就寝时电脑正在睡眠：10 分钟内唤醒仍会补执行；更晚唤醒或第二天开盖不会触发
+- 事后打开开关或修改时间不会追溯触发当晚的休眠
+- 菜单栏可以直接开关、修改就寝时间
+- 默认关闭；仅在 Chivvy 运行时生效
 
 ### 更新日志 (v3.1)
 
@@ -208,7 +226,7 @@ v2.0 及之前的版本以 MIT 协议发布，这些版本仍适用 MIT；从 v2
 
 ## English
 
-Chivvy (formerly Tick) is a small macOS menu bar app for countdowns and daily pop-up reminders, with voice input. The interface is available in English and Chinese.
+Chivvy (formerly Tick) is a small macOS menu bar app for countdowns, daily pop-up reminders and a sleep gate that puts your Mac to bed, with voice input. The interface is available in English and Chinese.
 
 *chivvy* /ˈtʃɪvi/: to keep telling someone to do something until they do it. That's what the alert does: it floats over everything, including full-screen apps, and only lets you snooze a few times.
 
@@ -235,6 +253,13 @@ Chivvy (formerly Tick) is a small macOS menu bar app for countdowns and daily po
 - If Chivvy isn't running, macOS delivers a regular notification instead
 - A Reminders section in the main window to see them all at a glance, turn them on / off, edit, and batch on / off / delete
 
+**Sleep gate**
+- Set a bedtime (23:30 by default): a popup lands 5 minutes ahead, then a 10-second countdown at bedtime — and the Mac goes to sleep. Enforcement, not just a reminder
+- The countdown card has one escape per night: "Not sleeping tonight". Once used (or once it slept), the gate stays quiet until tomorrow
+- If the Mac was asleep at bedtime, the gate still fires within 10 minutes of waking; later wakes and the next morning never trigger it
+- Turning the gate on, or moving the bedtime, after it already passed never sleeps the Mac on the spot
+- Toggle and bedtime live in Settings and the menu bar; off by default, works while Chivvy runs
+
 **Voice input**
 - Press **⌃⌘R** anywhere and say one sentence in Chinese:
   - a relative time ("一分钟后提醒我睡觉") starts a countdown right away
@@ -245,6 +270,7 @@ Chivvy (formerly Tick) is a small macOS menu bar app for countdowns and daily po
 **Menu bar**
 - Quick-start presets or custom minutes with a note
 - See every reminder and toggle it on / off
+- The sleep gate toggle and bedtime, right there
 - The running countdown with pause / cancel, plus voice input and reminders one click away
 
 **Other**
@@ -326,6 +352,7 @@ Sources/Chivvy/
 ├── NotificationManager.swift           System notifications and alert sound
 ├── DailyReminder.swift                 Reminder model and scheduling logic
 ├── ReminderScheduler.swift             Fires reminders, snooze, sleep and wake handling
+├── SleepGate.swift, SleepGateSchedule.swift  Sleep gate: put the Mac to sleep at bedtime
 ├── ReminderParser.swift                Understands spoken sentences
 ├── SpeechCapture.swift                 Microphone and speech recognition
 ├── VoiceReminder.swift                 Voice panel and flow
@@ -333,7 +360,16 @@ Sources/Chivvy/
 └── Localization.swift                  English / Chinese strings
 ```
 
-Run the tests with `./Tests/run.sh`. They cover reminder scheduling, sentence parsing, shortcut handling, the language switch and the alert wording (451 assertions).
+Run the tests with `./Tests/run.sh`. They cover reminder scheduling, sleep-gate timing, sentence parsing, shortcut handling, the language switch and the alert wording (482 assertions).
+
+### What's New (v3.2)
+
+- **Sleep gate**: set a bedtime (23:30 by default). A popup lands 5 minutes ahead, then a 10-second countdown at bedtime — and the Mac goes to sleep. Enforcement, not just a reminder.
+- The countdown card has one escape per night: "Not sleeping tonight". Once used (or once it slept), the gate stays quiet until tomorrow.
+- If the Mac was asleep at bedtime, the gate still fires within 10 minutes of waking; later wakes and the next morning never trigger it.
+- Turning the gate on, or moving the bedtime, after it already passed never sleeps the Mac on the spot.
+- Toggle it and change the bedtime right from the menu bar.
+- Off by default; works while Chivvy is running.
 
 ### What's New (v3.1)
 

@@ -96,6 +96,15 @@ h2 { margin: 0; font-size: clamp(32px, 4vw, 52px); line-height: 1.1; font-weight
 .checks { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
 .checks div { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--soft); }
 
+/* Sleep gate countdown card mock */
+.gate-card { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 44px 32px 34px; display: flex; flex-direction: column; align-items: center; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,0.45); }
+.gate-card .moon { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,138,31,0.12); display: flex; align-items: center; justify-content: center; }
+.gate-card .when { font-family: var(--mono); font-size: 12px; color: var(--faint); margin-top: 14px; }
+.gate-card h4 { margin: 6px 0 0; font-size: 20px; font-weight: 600; }
+.gate-card .count { font-family: var(--mono); font-size: 76px; font-weight: 500; line-height: 1.15; color: var(--brand); }
+.gate-card .escape { font-size: 14px; color: var(--soft); border: 1px solid rgba(255,255,255,0.2); border-radius: 999px; padding: 9px 22px; }
+.gate-card .after { font-size: 12px; color: var(--faint); margin-top: 14px; }
+
 /* Download */
 #download { margin-top: 144px; padding: 112px 0; border-top: 1px solid var(--line); text-align: center; background: radial-gradient(600px 300px at 50% 0%, rgba(255,138,31,0.10), rgba(255,138,31,0)); }
 #download .wrap { display: flex; flex-direction: column; align-items: center; gap: 22px; }
@@ -146,6 +155,7 @@ footer a.author:hover { color: #FFB066; text-decoration-color: currentColor; }
     <a class="brand" href="#top"><img src="img/icon.png" alt="">Chivvy</a>
     <div class="links">
       <a class="hide-sm" href="#features"><span lang="en">Features</span><span lang="zh">功能</span></a>
+      <a class="hide-sm" href="#sleep-gate"><span lang="en">Sleep gate</span><span lang="zh">睡眠守门</span></a>
       <a class="hide-sm" href="#voice"><span lang="en">Voice</span><span lang="zh">语音</span></a>
       <a href="https://github.com/qingchejun/Chivvy">GitHub</a>
       <button class="lang-btn" type="button" id="lang-toggle" aria-label="Switch language / 切换语言"><span lang="en">中文</span><span lang="zh">English</span></button>
@@ -221,6 +231,40 @@ footer a.author:hover { color: #FFB066; text-decoration-color: currentColor; }
     </div>
   </section>
 
+  <section class="block" id="sleep-gate">
+    <div class="wrap split">
+      <div class="copy">
+        <div class="eyebrow"><span lang="en">Sleep gate · New in 3.2</span><span lang="zh">睡眠守门 · 3.2 新增</span></div>
+        <h2><span lang="en">When “remind me to sleep” stops working.</span><span lang="zh">提醒你睡觉，已经不管用了？</span></h2>
+        <p><span lang="en">Chivvy doesn’t just remind — it enforces. Five minutes before your bedtime it warns you; at bedtime a ten-second countdown appears, and then the Mac actually goes to sleep.</span><span lang="zh">Chivvy 不止提醒，还会执行：就寝时间前 5 分钟弹窗预告，到点弹出 10 秒倒计时，然后电脑真的休眠。</span></p>
+        <p><span lang="en">There is one escape per night — “Not sleeping tonight” on the countdown card — because some nights are real. Every other night, the gate holds.</span><span lang="zh">每晚只有一次逃生口——倒计时卡片上的「今晚不休眠」，留给真正有事的夜晚。其余的夜晚，交给守门。</span></p>
+        <div class="checks">
+          <div><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4 9.5l3 3 7-7" stroke="#FF8A1F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span lang="en">One escape per night; after that, tomorrow’s problem</span><span lang="zh">每晚一次「今晚不休眠」，用过当晚不再烦你</span></div>
+          <div><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4 9.5l3 3 7-7" stroke="#FF8A1F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span lang="en">Asleep at bedtime? The gate still fires within 10 minutes of waking</span><span lang="zh">就寝时电脑在睡，10 分钟内唤醒仍会补执行</span></div>
+          <div><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4 9.5l3 3 7-7" stroke="#FF8A1F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span lang="en">Off by default; bedtime set in Settings or the menu bar</span><span lang="zh">默认关闭，就寝时间在设置页或菜单栏随时改</span></div>
+        </div>
+      </div>
+      <div class="shot">
+        <div class="gate-card" lang="en">
+          <div class="moon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="#FF8A1F"/></svg></div>
+          <div class="when">Sleep gate · 23:30</div>
+          <h4>This Mac is going to sleep</h4>
+          <div class="count">10</div>
+          <div class="escape">Not sleeping tonight</div>
+          <div class="after">The Mac sleeps when this reaches zero</div>
+        </div>
+        <div class="gate-card" lang="zh">
+          <div class="moon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="#FF8A1F"/></svg></div>
+          <div class="when">睡眠守门 · 23:30</div>
+          <h4>电脑即将休眠</h4>
+          <div class="count">10</div>
+          <div class="escape">今晚不休眠</div>
+          <div class="after">倒计时结束后电脑休眠</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="block">
     <div class="wrap split">
       <div class="copy">
@@ -273,13 +317,13 @@ footer a.author:hover { color: #FFB066; text-decoration-color: currentColor; }
     <div class="wrap">
       <img class="icon" src="img/icon.png" alt="Chivvy app icon">
       <h2><span lang="en">Let it chivvy you.</span><span lang="zh">让它来催你。</span></h2>
-      <p style="margin: 0; font-size: 18px; color: var(--muted)"><span lang="en">Free · source on GitHub · version 3.1 · under 3 MB</span><span lang="zh">免费 · 源码公开 · 版本 3.1 · 不到 3 MB</span></p>
+      <p style="margin: 0; font-size: 18px; color: var(--muted)"><span lang="en">Free · source on GitHub · version 3.2 · under 3 MB</span><span lang="zh">免费 · 源码公开 · 版本 3.2 · 不到 3 MB</span></p>
       <div class="buttons">
-        <a class="btn btn-primary" href="https://github.com/qingchejun/Chivvy/releases/download/v3.1/Chivvy-AppleSilicon-v3.1.dmg">
+        <a class="btn btn-primary" href="https://github.com/qingchejun/Chivvy/releases/download/v3.2/Chivvy-AppleSilicon-v3.2.dmg">
           <svg width="16" height="18" viewBox="0 0 16 18" fill="none" aria-hidden="true"><path d="M8 1v11m0 0l-4.5-4.5M8 12l4.5-4.5M1.5 16.5h13" stroke="#1A0D00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span lang="en">Apple Silicon</span><span lang="zh">Apple 芯片</span>
         </a>
-        <a class="btn btn-ghost" href="https://github.com/qingchejun/Chivvy/releases/download/v3.1/Chivvy-Universal-v3.1.dmg"><span lang="en">Universal (Intel too)</span><span lang="zh">通用版（含 Intel）</span></a>
+        <a class="btn btn-ghost" href="https://github.com/qingchejun/Chivvy/releases/download/v3.2/Chivvy-Universal-v3.2.dmg"><span lang="en">Universal (Intel too)</span><span lang="zh">通用版（含 Intel）</span></a>
       </div>
       <p class="note">
         <span lang="en">Chivvy isn’t notarized yet. On first launch, open System Settings → Privacy &amp; Security and choose Open Anyway, or run <code>xattr -dr com.apple.quarantine /Applications/Chivvy.app</code>.</span>
