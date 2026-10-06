@@ -144,6 +144,7 @@ struct MenuBarPopoverView: View {
     @ObservedObject var presetStore: PresetStore
     @ObservedObject var reminderStore = ReminderStore.shared
     @ObservedObject var voice = VoiceReminderController.shared
+    @ObservedObject var sleepGate = SleepGateController.shared
     let dismiss: () -> Void
 
     @State private var customMinutes: String = ""
@@ -160,6 +161,9 @@ struct MenuBarPopoverView: View {
             }
 
             remindersSection
+
+            separator
+            sleepGateSection
 
             if timerManager.timerState == .idle {
                 separator
@@ -268,8 +272,60 @@ struct MenuBarPopoverView: View {
         }
     }
 
-    private func reminderRow(_ reminder: DailyReminder) -> some View {
-        HoverRow {
+    // MARK: Sleep gate
+
+    /// A quick bedtime offered in the menu bar
+    private struct BedtimePreset: Identifiable {
+        let hour: Int
+        let minute: Int
+        var id: String { "\(hour):\(minute)" }
+        var label: String { String(format: "%02d:%02d", hour, minute) }
+    }
+
+    private static let bedtimePresets: [BedtimePreset] = [
+        BedtimePreset(hour: 22, minute: 30),
+        BedtimePreset(hour: 23, minute: 0),
+        BedtimePreset(hour: 23, minute: 30),
+        BedtimePreset(hour: 0, minute: 0),
+        BedtimePreset(hour: 0, minute: 30),
+    ]
+
+    private var sleepGateSection: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HoverRow {
+                HStack(spacing: 10) {
+                    rowIcon("moon.zzz")
+                    Text(L("睡眠守门", "Sleep gate"))
+                    Spacer(minLength: Theme.Space.xs)
+                    Text(String(format: "%02d:%02d", sleepGate.bedtimeHour, sleepGate.bedtimeMinute))
+                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(sleepGate.isEnabled ? Theme.brandText : Color.secondary)
+                    Toggle(L("睡眠守门", "Sleep gate"), isOn: $sleepGate.isEnabled)
+                        .labelsHidden()
+                        .toggleStyle(.brandSwitchSmall)
+                }
+            }
+
+            if sleepGate.isEnabled {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6),
+                                          count: Self.bedtimePresets.count),
+                          spacing: 6) {
+                    ForEach(Self.bedtimePresets) { preset in
+                        let selected = preset.hour == sleepGate.bedtimeHour
+                            && preset.minute == sleepGate.bedtimeMinute
+                        Button(preset.label) {
+                            sleepGate.setBedtime(hour: preset.hour, minute: preset.minute)
+                        }
+                        .buttonStyle(.chivvy(selected ? .primary : .secondary, size: .small, fill: true))
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    private func reminderRow(_ reminder: DailyReminder) -> some View {        HoverRow {
             HStack(spacing: 10) {
                 Group {
                     Text(reminder.timeLabel)
