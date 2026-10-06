@@ -128,6 +128,22 @@ final class SleepGateController: ObservableObject {
         bedtimeMinute = minute
     }
 
+    /// A picker-friendly view of the bedtime: pickers edit a Date, the gate stores hour + minute
+    var bedtimeDate: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(bySettingHour: self.bedtimeHour, minute: self.bedtimeMinute,
+                                       second: 0, of: Date()) ?? Date()
+            },
+            set: { newValue in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+                if let hour = parts.hour, let minute = parts.minute {
+                    self.setBedtime(hour: hour, minute: minute)
+                }
+            }
+        )
+    }
+
     /// The toggle was flipped or the bedtime moved
     private func settingsChanged() {
         // Panels showing the old bedtime go stale the moment it moves; stand them down

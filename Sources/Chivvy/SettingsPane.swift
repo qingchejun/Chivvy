@@ -83,27 +83,10 @@ struct SettingsPane: View {
                     .toggleStyle(.brandSwitch)
             }
             FormRow(label: L("就寝时间", "Bedtime")) {
-                DatePicker("", selection: bedtimeBinding, displayedComponents: .hourAndMinute)
+                DatePicker("", selection: sleepGate.bedtimeDate, displayedComponents: .hourAndMinute)
                     .labelsHidden()
             }
         }
-    }
-
-    /// The picker edits a Date; the gate stores hour + minute
-    private var bedtimeBinding: Binding<Date> {
-        Binding(
-            get: {
-                Calendar.current.date(bySettingHour: sleepGate.bedtimeHour,
-                                       minute: sleepGate.bedtimeMinute,
-                                       second: 0, of: Date()) ?? Date()
-            },
-            set: { newValue in
-                let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
-                if let hour = parts.hour, let minute = parts.minute {
-                    sleepGate.setBedtime(hour: hour, minute: minute)
-                }
-            }
-        )
     }
 
     private var voice: some View {
