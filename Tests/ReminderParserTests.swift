@@ -97,6 +97,14 @@ private let countdownCases: [(String, Int, String)] = [
     ("1.5小时后提醒我休息", 5400, "休息"),
     ("一百分钟后提醒我", 6000, ""),
     ("一百二十分钟后收衣服", 7200, "收衣服"),
+    // "的" before the noun, and other words for a timer
+    ("设置一个12分钟的倒计时", 720, ""),
+    ("帮我设一个十分钟的计时器", 600, ""),
+    ("定个5分钟的闹钟", 300, ""),
+    ("12分钟的计时，煮鸡蛋", 720, "煮鸡蛋"),
+    ("定时12分钟", 720, ""),
+    ("计时器20分钟 泡茶", 1200, "泡茶"),
+    ("设个3分钟的定时器", 180, ""),
 ]
 
 private func testCountdowns() {
@@ -114,7 +122,8 @@ private func testDailyStaysDaily() {
     for text in ["每天晚上十一点提醒我睡觉", "晚上10点45分放下手机", "每天晚上十一点半提醒我洗漱",
                  "工作日早上8点半喝水", "提醒我喝水",
                  // "10分" belongs to the clock time, not a duration
-                 "下午3点10分以后提醒我开会", "晚上八点二十分以后别喝咖啡"] {
+                 "下午3点10分以后提醒我开会", "晚上八点二十分以后别喝咖啡",
+                 "早上7点的闹钟", "确定方案"] {
         guard case .daily = ReminderParser.parseCommand(text) else {
             expect(false, "\(text): should be a daily reminder")
             continue

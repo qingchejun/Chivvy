@@ -254,8 +254,8 @@ enum ReminderParser {
     private static let durationNumber = "[0-9]+(?:\\.[0-9]+)?|[零〇一二两三四五六七八九十百]+"
     private static let durationPattern =
         // Not right after a clock time or another number: "3点10分以后" is 15:10, not "10 minutes later".
-        // "计时10分钟" is fine though, hence the separate 时 check.
-        "(?<![点:0-9.零〇一二两三四五六七八九十百])(?<![^计]时)"
+        // "计时10分钟" / "定时10分钟" are fine though, hence the separate 时 check.
+        "(?<![点:0-9.零〇一二两三四五六七八九十百])(?<![^计定]时)"
         + "(?:(?<h>\(durationNumber)|半)个?(?<hh>半)?(?:小时|钟头))?"
         + "(?:(?<m>\(durationNumber))(?:分钟|分)(?<mh>半)?钟?)?"
         + "(?:(?<s>\(durationNumber))(?:秒钟|秒))?"
@@ -263,11 +263,11 @@ enum ReminderParser {
     /// The recognizer inserts punctuation: "倒计时，25分钟。"
     private static let gap = "[\\s，,。：:、]*"
 
-    /// "X分钟后" / "倒计时X分钟" / "X分钟倒计时"
+    /// "X分钟后" / "倒计时X分钟" / "X分钟(的)倒计时"; 计时器 / 定时器 / 闹钟 work too
     private static let countdownPatterns = [
         "\(durationPattern)(?:以后|之后|后)",
-        "(?:倒计时|计时)\(gap)\(durationPattern)",
-        "\(durationPattern)\(gap)倒计时",
+        "(?:倒计时|计时器|定时器|计时|定时)\(gap)\(durationPattern)",
+        "\(durationPattern)\(gap)的?\(gap)(?:倒计时|计时器|定时器|计时|闹钟)",
     ]
 
     private static func extractCountdown(_ text: inout String) -> Int? {
@@ -408,7 +408,7 @@ enum ReminderParser {
 
     /// Longest phrases first so "的提醒" goes before "提醒"
     private static let fillerPattern =
-        #"(帮我|请|麻烦)?(设置|添加|新建|加|建|设)(一个|个)?|的提醒|提醒一下|提醒我|提醒|叫我|记得"#
+        #"(帮我|请|麻烦)?(设置|添加|新建|加|建|设)(一个|个)?|(帮我|请|麻烦)?定(一个|个)|的提醒|提醒一下|提醒我|提醒|叫我|记得"#
 
     private static func cleanNote(_ text: String) -> String {
         var note = text
