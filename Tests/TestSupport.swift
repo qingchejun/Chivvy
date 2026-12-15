@@ -39,7 +39,7 @@ func with(_ language: AppLanguage, _ body: () -> Void) {
 @main
 enum TestRunner {
     static func main() {
-        for (name, test) in scheduleTests + parserTests + oneOffTests + hotKeyTests + localizationTests + uiModelTests + sleepGateTests {
+        for (name, test) in scheduleTests + parserTests + oneOffTests + hotKeyTests + localizationTests + uiModelTests + sleepGateTests + countdownTests + countdownEdgeTests {
             let before = failures
             test()
             print(failures == before ? "✓ \(name)" : "✗ \(name)")

@@ -6,6 +6,7 @@ struct CircularProgressView: View {
     let caption: String
     let timerState: TimerState
     let completionCount: Int
+    var size: CGFloat = 196
 
     @State private var isPulse = false
     @State private var completionFlash = false
@@ -32,7 +33,7 @@ struct CircularProgressView: View {
 
             VStack(spacing: Theme.Space.xs) {
                 Text(timeString)
-                    .font(Theme.Font.display)
+                    .font(size < 196 ? .system(size: 40, weight: .light).monospacedDigit() : Theme.Font.display)
                     .tracking(-1)
                     .opacity(timerState == .paused ? (isPulse ? 0.4 : 1.0) : 1.0)
                     .scaleEffect(completionFlash ? 1.06 : 1.0)
@@ -40,10 +41,11 @@ struct CircularProgressView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .frame(maxWidth: 150)
+                    .frame(maxWidth: size * 0.75)
             }
         }
-        .frame(width: 196, height: 196)
+        .frame(width: size, height: size)
+        .animation(.easeInOut(duration: 0.2), value: size)
         .onAppear {
             if timerState == .paused { startPulse() }
         }

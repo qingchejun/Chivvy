@@ -33,6 +33,42 @@ struct AlertText: Equatable {
         )
     }
 
+    /// Why nobody saw these countdowns finish on time
+    enum Missed: Equatable {
+        case asleep
+        case appClosed
+    }
+
+    /// One alert for countdowns that finished together. `missed` says they finished while nobody was looking.
+    static func timers(_ finished: [Countdown], missed: Missed? = nil, calendar: Calendar = .current) -> AlertText {
+        guard let first = finished.first else { return timer(note: "", seconds: 0) }
+        let title = finished.count == 1
+            ? (first.note.isEmpty ? L("时间到", "Time's up") : first.note)
+            : finished.map(\.label).joined(separator: L("、", ", "))
+
+        let eyebrow: String
+        switch missed {
+        case nil:
+            if finished.count == 1 { return timer(note: first.note, seconds: first.totalSeconds) }
+            eyebrow = L("\(finished.count) 个倒计时到点了", "\(finished.count) countdowns done")
+        case .some(let why):
+            let whenZh = why == .asleep ? "电脑睡眠时" : "Chivvy 关闭期间"
+            let whenEn = why == .asleep ? "while your Mac was asleep" : "while Chivvy was closed"
+            if finished.count == 1 {
+                let at = first.endDate.map { clockLabel($0, calendar: calendar) } ?? ""
+                eyebrow = L("\(whenZh)到点（\(at)）", "Finished at \(at) \(whenEn)")
+            } else {
+                eyebrow = L("\(whenZh)有 \(finished.count) 个倒计时到点", "\(finished.count) countdowns finished \(whenEn)")
+            }
+        }
+        return AlertText(eyebrow: eyebrow, title: title, snooze: nil)
+    }
+
+    private static func clockLabel(_ date: Date, calendar: Calendar) -> String {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
     private static func snooze(used: Int) -> Snooze {
         let left = max(SnoozeState.maxCount - used, 0)
         let text: String

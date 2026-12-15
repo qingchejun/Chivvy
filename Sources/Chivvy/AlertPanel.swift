@@ -19,7 +19,17 @@ final class AlertPanel {
 
     /// `snoozeActions` show as grey buttons under "知道了"; each also dismisses the panel.
     func show(_ text: AlertText, snoozeActions: [AlertAction] = []) {
-        close()
+        // Already on screen (e.g. another countdown joined it): swap the words in place, keep position and sound
+        if let panel {
+            let hostingView = NSHostingView(rootView: content(text, snoozeActions: snoozeActions))
+            hostingView.frame = NSRect(x: 0, y: 0, width: Self.width, height: 1)
+            hostingView.setFrameSize(hostingView.fittingSize)
+            let top = panel.frame.maxY
+            panel.contentView = hostingView
+            panel.setContentSize(hostingView.fittingSize)
+            panel.setFrameTopLeftPoint(NSPoint(x: panel.frame.minX, y: top))
+            return
+        }
 
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 0),
@@ -38,17 +48,7 @@ final class AlertPanel {
         // Show on whichever Space is active, including over full-screen apps
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
-        let dismiss: () -> Void = { [weak self] in
-            self?.close()
-        }
-        let actions = snoozeActions.map { action in
-            AlertAction(label: action.label) { dismiss(); action.handler() }
-        }
-        let content = LanguageRoot {
-            AlertContentView(text: text, snoozeActions: actions, onDismiss: dismiss)
-        }
-
-        let hostingView = NSHostingView(rootView: content)
+        let hostingView = NSHostingView(rootView: content(text, snoozeActions: snoozeActions))
         hostingView.frame = NSRect(x: 0, y: 0, width: Self.width, height: 1)
         hostingView.setFrameSize(hostingView.fittingSize)
         panel.setContentSize(hostingView.fittingSize)
@@ -65,6 +65,18 @@ final class AlertPanel {
         self.panel = panel
         Self.visibleCount += 1
         NotificationManager.shared.startAlertSound(for: self)
+    }
+
+    private func content(_ text: AlertText, snoozeActions: [AlertAction]) -> some View {
+        let dismiss: () -> Void = { [weak self] in
+            self?.close()
+        }
+        let actions = snoozeActions.map { action in
+            AlertAction(label: action.label) { dismiss(); action.handler() }
+        }
+        return LanguageRoot {
+            AlertContentView(text: text, snoozeActions: actions, onDismiss: dismiss)
+        }
     }
 
     func close() {

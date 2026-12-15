@@ -78,41 +78,42 @@ final class MenuBarManager: NSObject {
     }
 
     private func observeTimer() {
-        timerManager.$remainingSeconds
+        timerManager.$now
+            .combineLatest(timerManager.$board)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                self?.updateDisplay()
-            }
-            .store(in: &cancellables)
-
-        timerManager.$timerState
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.updateDisplay()
-                self?.updateBlink()
+                guard let self else { return }
+                self.updateDisplay()
+                if self.timerManager.timerState != self.shownState {
+                    self.shownState = self.timerManager.timerState
+                    self.updateBlink()
+                }
             }
             .store(in: &cancellables)
     }
 
+    private var shownState: TimerState = .idle
+
+    /// Soonest running countdown's time, plus "+N" when others are going too. All paused: pause icon, blinking.
     private func updateDisplay() {
         guard let button = statusItem?.button else { return }
-
-        switch timerManager.timerState {
-        case .idle:
+        guard let nearest = timerManager.nearest else {
             button.title = ""
             button.image = Self.statusIcon
             button.contentTintColor = nil
+            return
+        }
 
-        case .running:
-            button.image = nil
-            button.title = timerManager.formattedTime
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: 0, weight: .regular)
-            button.contentTintColor = nil
-
-        case .paused:
+        let others = timerManager.countdowns.count - 1
+        let time = timerManager.formatted(nearest) + (others > 0 ? " +\(others)" : "")
+        button.font = NSFont.monospacedDigitSystemFont(ofSize: 0, weight: .regular)
+        button.contentTintColor = nil
+        if nearest.isPaused {
             button.image = NSImage(systemSymbolName: "pause.circle", accessibilityDescription: L("已暂停", "Paused"))
-            button.title = " \(timerManager.formattedTime)"
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: 0, weight: .regular)
+            button.title = " \(time)"
+        } else {
+            button.image = nil
+            button.title = time
         }
     }
 
@@ -156,8 +157,8 @@ struct MenuBarPopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if timerManager.timerState != .idle {
-                runningCard
+            if !timerManager.isEmpty {
+                runningList
             }
 
             remindersSection
@@ -165,10 +166,8 @@ struct MenuBarPopoverView: View {
             separator
             sleepGateSection
 
-            if timerManager.timerState == .idle {
-                separator
-                quickStart
-            }
+            separator
+            quickStart
 
             separator
             footer
@@ -197,41 +196,12 @@ struct MenuBarPopoverView: View {
 
     // MARK: Running
 
-    private var runningCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(timerManager.note.isEmpty
-                     ? (timerManager.timerState == .paused ? L("已暂停", "Paused") : L("倒计时", "Countdown"))
-                     : timerManager.note)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                Spacer()
-                Text(timerManager.formattedTime)
-                    .font(.system(size: 28, weight: .light).monospacedDigit())
-            }
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.fillStrong)
-                    Capsule().fill(Theme.brand)
-                        .frame(width: proxy.size.width * timerManager.progress)
-                }
-            }
-            .frame(height: 4)
-            HStack(spacing: 6) {
-                if timerManager.timerState == .running {
-                    Button(L("暂停", "Pause")) { timerManager.pause(); dismiss() }
-                        .buttonStyle(.chivvy(.secondary, size: .small, fill: true))
-                } else {
-                    Button(L("继续", "Resume")) { timerManager.resume(); dismiss() }
-                        .buttonStyle(.chivvy(.primary, size: .small, fill: true))
-                }
-                Button(L("取消", "Cancel")) { timerManager.cancel(); dismiss() }
-                    .buttonStyle(.chivvy(.danger, size: .small, fill: true))
+    private var runningList: some View {
+        VStack(spacing: 6) {
+            ForEach(timerManager.countdowns) { countdown in
+                CountdownRow(timer: timerManager, countdown: countdown)
             }
         }
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.vertical, 10)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 8))
         .padding(.bottom, Theme.Space.xs)
     }
 
@@ -344,6 +314,13 @@ struct MenuBarPopoverView: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
+            .disabled(timerManager.isFull)
+
+            if timerManager.isFull {
+                CountdownLimitHint()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 2)
+            }
 
             if timerManager.hasLastTimer {
                 Button {
@@ -361,6 +338,7 @@ struct MenuBarPopoverView: View {
                     }
                 }
                 .buttonStyle(.hoverRow)
+                .disabled(timerManager.isFull)
             }
 
             HStack(spacing: 6) {
@@ -379,7 +357,7 @@ struct MenuBarPopoverView: View {
                     .onSubmit(startCustom)
                 Button(L("开始", "Start"), action: startCustom)
                     .buttonStyle(.chivvy(.primary, size: .small))
-                    .disabled((Int(customMinutes) ?? 0) <= 0)
+                    .disabled((Int(customMinutes) ?? 0) <= 0 || timerManager.isFull)
             }
             .font(.system(size: 12))
             .padding(.horizontal, 6)
@@ -393,7 +371,7 @@ struct MenuBarPopoverView: View {
     }
 
     private func startCustom() {
-        guard let mins = Int(customMinutes), mins > 0 else { return }
+        guard let mins = Int(customMinutes), mins > 0, !timerManager.isFull else { return }
         timerManager.start(minutes: mins, seconds: 0, note: noteText)
         customMinutes = ""
         noteText = ""

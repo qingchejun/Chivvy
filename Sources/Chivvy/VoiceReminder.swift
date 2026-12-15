@@ -14,9 +14,7 @@ final class VoiceReminderController: ObservableObject {
         case listening(transcript: String)
         case confirm(draft: DailyReminder, heard: String, warning: String?)
         case saved(reminder: DailyReminder, heard: String)
-        case countdownStarted(seconds: Int, note: String)
-        /// A countdown is already running; ask before replacing it
-        case replaceCountdown(seconds: Int, note: String, heard: String)
+        case countdownStarted(id: UUID?, seconds: Int, note: String)
         case failed(message: String, heard: String?)
     }
 
@@ -138,24 +136,35 @@ final class VoiceReminderController: ObservableObject {
 
         switch ReminderParser.parseCommand(heard) {
         case .countdown(let seconds, let note):
-            if TimerManager.shared.timerState == .idle {
-                startCountdown(seconds: seconds, note: note)
-            } else {
-                phase = .replaceCountdown(seconds: seconds, note: note, heard: heard)
-            }
+            startCountdown(seconds: seconds, note: note, heard: heard)
         case .daily(let parsed):
             confirmDaily(parsed, heard: heard)
         }
     }
 
-    func startCountdown(seconds: Int, note: String) {
-        TimerManager.shared.start(minutes: seconds / 60, seconds: seconds % 60, note: note)
-        phase = .countdownStarted(seconds: seconds, note: note)
+    /// Runs alongside any countdowns already going; refuses only at the limit
+    func startCountdown(seconds: Int, note: String, heard: String) {
+        guard seconds > 0 else {
+            phase = .failed(message: L("没听清要多长时间，再试一次吧。", "Didn't catch how long. Try again?"), heard: heard)
+            return
+        }
+        switch TimerManager.shared.start(totalSeconds: seconds, note: note) {
+        case .started(let id):
+            phase = .countdownStarted(id: id, seconds: seconds, note: note)
+        case .duplicate:
+            phase = .countdownStarted(id: nil, seconds: seconds, note: note)
+        case .full:
+            phase = .failed(message: L("已经有 \(CountdownBoard.maxCount) 个倒计时在跑了，先取消一个再试",
+                                       "\(CountdownBoard.maxCount) countdowns are already running. Cancel one and try again."),
+                            heard: heard)
+            return
+        }
         scheduleAutoHide(after: 4)
     }
 
-    func undoCountdown() {
-        TimerManager.shared.cancel()
+    /// Undo only the countdown this voice command just added
+    func undoCountdown(_ id: UUID?) {
+        if let id { TimerManager.shared.cancel(id) }
         close()
     }
 
@@ -297,10 +306,8 @@ private struct VoiceReminderView: View {
                     .id(draft.id)
             case .saved(let reminder, let heard):
                 saved(reminder, heard: heard)
-            case .countdownStarted(let seconds, let note):
-                countdownStarted(seconds, note: note)
-            case .replaceCountdown(let seconds, let note, let heard):
-                replaceCountdown(seconds, note: note, heard: heard)
+            case .countdownStarted(let id, let seconds, let note):
+                countdownStarted(id, seconds: seconds, note: note)
             case .failed(let message, let heard):
                 failed(message, heard: heard)
             }
@@ -346,7 +353,7 @@ private struct VoiceReminderView: View {
         }
     }
 
-    private func countdownStarted(_ seconds: Int, note: String) -> some View {
+    private func countdownStarted(_ id: UUID?, seconds: Int, note: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VoiceHeader(badge: StatusBadge(symbol: "timer", tone: .success),
                         title: L("已开始倒计时 ", "Countdown started: ") + durationLabel(seconds))
@@ -355,30 +362,9 @@ private struct VoiceReminderView: View {
                     .font(.system(size: 15, weight: .medium))
             }
             VoiceButtons {
-                Button(L("撤销", "Undo")) { controller.undoCountdown() }
+                Button(L("撤销", "Undo")) { controller.undoCountdown(id) }
                     .buttonStyle(.chivvy(.secondary))
                 Button(L("好", "OK")) { controller.close() }
-                    .buttonStyle(.chivvy(.primary))
-                    .keyboardShortcut(.defaultAction)
-            }
-        }
-    }
-
-    private func replaceCountdown(_ seconds: Int, note: String, heard: String) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            VoiceHeader(badge: StatusBadge(symbol: "timer", tone: .brandSoft),
-                        title: L("已有一个倒计时在进行，要替换吗？", "A countdown is already running. Replace it?"))
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text(L("当前：", "Current: ") + "\(TimerManager.shared.formattedTime)\(TimerManager.shared.note.isEmpty ? "" : " · \(TimerManager.shared.note)")")
-                    .foregroundStyle(.secondary)
-                Text(L("新的：", "New: ") + "\(durationLabel(seconds))\(note.isEmpty ? "" : " · \(note)")")
-            }
-            .font(Theme.Font.body.monospacedDigit())
-            VoiceButtons {
-                Button(L("取消", "Cancel")) { controller.close() }
-                    .buttonStyle(.chivvy(.secondary))
-                    .keyboardShortcut(.cancelAction)
-                Button(L("替换", "Replace")) { controller.startCountdown(seconds: seconds, note: note) }
                     .buttonStyle(.chivvy(.primary))
                     .keyboardShortcut(.defaultAction)
             }
