@@ -366,6 +366,7 @@ struct MenuBarPopoverView: View {
             HStack(spacing: 6) {
                 TextField(L("备注", "Note"), text: $noteText)
                     .textFieldStyle(.roundedBorder)
+                    .onSubmit(startCustom)
                 TextField(L("分钟", "min"), text: $customMinutes)
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.center)
