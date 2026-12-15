@@ -179,3 +179,39 @@ private func testPauseAtZeroIsIgnored() {
 let countdownEdgeTests: [(String, () -> Void)] = [
     ("pausing a due countdown is ignored", testPauseAtZeroIsIgnored),
 ]
+
+private func testRestoreAfterCancel() {
+    var board = CountdownBoard()
+    let a = added(board.add(seconds: 300, note: "a", now: t0))!
+    board.cancel(a.id)
+    expect(board.restore(a), "undo puts it back")
+    expect(board.items.first?.remaining(at: t0.addingTimeInterval(10)) == 290, "time kept running while it was cancelled")
+    expect(!board.restore(a), "can't restore twice")
+    for i in 1..<CountdownBoard.maxCount { _ = board.add(seconds: i * 60, note: "\(i)", now: t0) }
+    board.cancel(a.id)
+    _ = board.add(seconds: 999, note: "new", now: t0)
+    expect(!board.restore(a), "no room: undo refused")
+}
+
+private func testDisplayOrder() {
+    let a = UUID(), b = UUID(), c = UUID(), d = UUID()
+    // Normal: follows the sorted live order
+    expect(CountdownBoard.displayOrder(previous: [a, b, c], live: [c, a, b], ghosts: [], frozen: false) == [c, a, b],
+           "unfrozen re-sorts")
+    // Frozen: keep places, append the new one
+    expect(CountdownBoard.displayOrder(previous: [a, b, c], live: [d, c, a, b], ghosts: [], frozen: true) == [a, b, c, d],
+           "frozen keeps rows still, new one at the end")
+    // Ghost keeps its slot
+    expect(CountdownBoard.displayOrder(previous: [a, b, c], live: [a, c], ghosts: [b], frozen: false) == [a, b, c],
+           "cancelled row stays where it was")
+    expect(CountdownBoard.displayOrder(previous: [a, b, c], live: [a, c], ghosts: [b], frozen: true) == [a, b, c],
+           "frozen too")
+    // Gone entirely
+    expect(CountdownBoard.displayOrder(previous: [a, b, c], live: [a, c], ghosts: [], frozen: true) == [a, c],
+           "removed rows drop out")
+}
+
+let countdownListTests: [(String, () -> Void)] = [
+    ("undo restores a cancelled countdown", testRestoreAfterCancel),
+    ("list order: frozen under the pointer, ghosts keep their slot", testDisplayOrder),
+]

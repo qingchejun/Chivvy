@@ -157,8 +157,9 @@ struct MenuBarPopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if !timerManager.isEmpty {
-                runningList
+            if !timerManager.isEmpty || !timerManager.ghosts.isEmpty {
+                CountdownList(timer: timerManager)
+                    .padding(.bottom, Theme.Space.xs)
             }
 
             remindersSection
@@ -192,17 +193,6 @@ struct MenuBarPopoverView: View {
             .padding(.horizontal, 10)
             .padding(.top, 6)
             .padding(.bottom, 2)
-    }
-
-    // MARK: Running
-
-    private var runningList: some View {
-        VStack(spacing: 6) {
-            ForEach(timerManager.countdowns) { countdown in
-                CountdownRow(timer: timerManager, countdown: countdown)
-            }
-        }
-        .padding(.bottom, Theme.Space.xs)
     }
 
     // MARK: Reminders

@@ -30,15 +30,23 @@ struct TimerPane: View {
     @ObservedObject private var timer = TimerManager.shared
     @ObservedObject private var presetStore = PresetStore.shared
     @StateObject private var input = TimerInput()
-    @StateObject private var focus = RingFocus()
     @AppStorage(MainWindowRouter.alwaysOnTopKey) private var alwaysOnTop = false
 
     @State private var showPresetEditor = false
     @State private var keyMonitor: Any?
 
-    /// The countdown on the big ring: the one last touched here, else the soonest
-    private var current: Countdown? { timer.countdown(focus.id) ?? timer.nearest }
-    private var others: [Countdown] { timer.countdowns.filter { $0.id != current?.id } }
+    /// Two or more rows on screen (counting ones fading out or waiting for Undo): all become list rows.
+    /// One: the big ring.
+    private var listMode: Bool { Self.listMode(timer) }
+    private static func listMode(_ timer: TimerManager) -> Bool {
+        timer.countdowns.count + timer.ghosts.count >= 2
+    }
+    /// The countdown on the ring in single mode
+    private var current: Countdown? { listMode ? nil : timer.countdowns.first }
+    /// In ring mode, a just-cancelled countdown offers Undo under the buttons
+    private var undoable: TimerManager.Ghost? {
+        listMode ? nil : timer.ghosts.last { $0.kind == .cancelled }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,30 +54,16 @@ struct TimerPane: View {
                 pinButton
             }
 
-            VStack(spacing: others.isEmpty ? 18 : 10) {
-                CircularProgressView(
-                    progress: current.map(timer.progress) ?? 1,
-                    timeString: current.map(timer.formatted) ?? input.timeString,
-                    caption: ringCaption,
-                    timerState: ringState,
-                    completionCount: timer.completionCount,
-                    size: others.isEmpty ? 196 : 128
-                )
-
-                if !others.isEmpty {
-                    othersList
+            Group {
+                if listMode {
+                    listLayout
+                        .transition(.opacity)
+                } else {
+                    ringLayout
+                        .transition(.opacity)
                 }
-
-                presetRow
-
-                inputRow
-
-                controlButtons
-
-                Text(shortcutHint)
-                    .font(Theme.Font.caption)
-                    .foregroundStyle(.tertiary)
             }
+            .animation(.easeInOut(duration: 0.3), value: listMode)
             .padding(.horizontal, Theme.Space.xxl)
             .padding(.bottom, 20)
             .frame(maxHeight: .infinity)
@@ -82,6 +76,40 @@ struct TimerPane: View {
         .onDisappear(perform: removeKeyMonitor)
         .sheet(isPresented: $showPresetEditor) {
             PresetEditorView(store: presetStore)
+        }
+    }
+
+    // MARK: Layouts
+
+    private var ringLayout: some View {
+        VStack(spacing: 18) {
+            CircularProgressView(
+                progress: current.map(timer.progress) ?? 1,
+                timeString: current.map(timer.formatted) ?? input.timeString,
+                caption: ringCaption,
+                timerState: ringState,
+                completionCount: timer.completionCount
+            )
+            presetRow
+            inputRow
+            ringButtons
+            footerLine
+        }
+    }
+
+    /// Rows on top (scrolling only when the window is too short), the "start another" form pinned below
+    private var listLayout: some View {
+        VStack(spacing: 12) {
+            ScrollView {
+                CountdownList(timer: timer)
+                    .padding(.top, Theme.Space.xs)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+
+            presetRow
+            inputRow
+            startButton
+            footerLine
         }
     }
 
@@ -116,26 +144,9 @@ struct TimerPane: View {
         guard let current else {
             return input.isValid ? L("准备好了", "Ready") : L("选个预设，或输入时间", "Pick a preset or a time")
         }
-        if current.isPaused { return L("已暂停 · ", "Paused · ") + current.label }
+        if current.isPaused { return current.note.isEmpty ? L("已暂停", "Paused") : L("已暂停 · ", "Paused · ") + current.note }
         guard let end = current.endDate else { return current.label }
-        let c = Calendar.current.dateComponents([.hour, .minute], from: end)
-        let at = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
-        return current.note.isEmpty ? L("\(at) 结束", "Ends \(at)") : "\(current.note) · \(at)"
-    }
-
-    /// The other countdowns; click one to put it on the ring
-    private var othersList: some View {
-        ScrollView {
-            VStack(spacing: 6) {
-                ForEach(others) { countdown in
-                    CountdownRow(timer: timer, countdown: countdown, timeSize: 17) {
-                        focus.id = countdown.id
-                    }
-                    .help(L("点一下放到圆环上", "Click to show on the ring"))
-                }
-            }
-        }
-        .frame(height: others.count <= 2 ? CGFloat(others.count) * 58 - 6 : 132) // a third row peeks out so it reads as scrollable
+        return current.note.isEmpty ? L("\(clockLabel(end)) 结束", "Ends \(clockLabel(end))") : "\(current.note) · \(clockLabel(end))"
     }
 
     // MARK: Presets
@@ -205,21 +216,21 @@ struct TimerPane: View {
 
     // MARK: Controls
 
-    private var controlButtons: some View {
+    private var ringButtons: some View {
         HStack(spacing: 10) {
             if let current {
-                Button(L("取消", "Cancel")) { cancel(current) }
+                Button(L("取消", "Cancel")) { timer.cancel(current.id) }
                     .buttonStyle(.chivvy(.danger, size: .large))
                 if current.isPaused {
                     Button {
-                        resume(current)
+                        timer.resume(current.id)
                     } label: {
                         Label(L("继续", "Resume"), systemImage: "play.fill")
                     }
                     .buttonStyle(.chivvy(.secondary, size: .large))
                 } else {
                     Button {
-                        pause(current)
+                        timer.pause(current.id)
                     } label: {
                         Label(L("暂停", "Pause"), systemImage: "pause.fill")
                     }
@@ -227,20 +238,46 @@ struct TimerPane: View {
                 }
             } else if timer.hasLastTimer {
                 Button {
-                    if case .started(let id) = timer.repeatLast() { focus.id = id }
+                    timer.repeatLast()
                 } label: {
                     Label(L("重复上次", "Repeat Last"), systemImage: "arrow.counterclockwise")
                 }
                 .buttonStyle(.chivvy(.secondary, size: .large))
+                .disabled(timer.isFull)
                 .help(durationLabel(timer.lastMinutes * 60 + timer.lastSeconds)
                       + (timer.lastNote.isEmpty ? "" : " · \(timer.lastNote)"))
             }
-            Button(action: startIfValid) {
-                Text(current == nil ? L("开始", "Start") : L("再开一个", "Start Another"))
-                    .frame(minWidth: 100)
+            startButton
+        }
+    }
+
+    private var startButton: some View {
+        Button(action: startIfValid) {
+            Text(timer.isEmpty ? L("开始", "Start") : L("再开一个", "Start Another"))
+                .frame(minWidth: 100)
+        }
+        .buttonStyle(.chivvy(.primary, size: .large))
+        .disabled(!input.isValid || timer.isFull)
+    }
+
+    /// Undo for a cancel in ring mode, else the limit notice or keyboard hints
+    @ViewBuilder
+    private var footerLine: some View {
+        if let undoable {
+            HStack(spacing: Theme.Space.s) {
+                Text(L("已取消「\(undoable.countdown.label)」", "Cancelled \"\(undoable.countdown.label)\""))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Button(L("撤销", "Undo")) { timer.undoCancel(undoable.id) }
+                    .buttonStyle(.chivvy(.text, size: .small))
             }
-            .buttonStyle(.chivvy(.primary, size: .large))
-            .disabled(!input.isValid || timer.isFull)
+            .font(Theme.Font.caption)
+            .frame(height: 16)
+        } else {
+            Text(shortcutHint)
+                .font(Theme.Font.caption)
+                .foregroundStyle(timer.isFull ? .secondary : .tertiary)
+                .frame(height: 16)
         }
     }
 
@@ -248,10 +285,11 @@ struct TimerPane: View {
         if timer.isFull { return L("最多同时 \(CountdownBoard.maxCount) 个倒计时，先取消一个再开", "Up to \(CountdownBoard.maxCount) countdowns at once. Cancel one to start another.") }
         var parts: [String] = []
         if input.isValid { parts.append(L("回车 开始", "Return to start")) }
-        if let current {
+        if listMode {
+            parts.append(L("用每一行的按钮暂停或取消", "Use each row's buttons to pause or cancel"))
+        } else if let current {
             parts.append(current.isPaused ? L("空格 继续", "Space to resume") : L("空格 暂停", "Space to pause"))
-            // Esc only when there is just one, so it can't cancel the wrong countdown
-            if timer.countdowns.count == 1 { parts.append(L("Esc 取消", "Esc to cancel")) }
+            parts.append(L("Esc 取消", "Esc to cancel"))
         }
         return parts.isEmpty ? " " : parts.joined(separator: " · ")
     }
@@ -261,25 +299,8 @@ struct TimerPane: View {
     private func startIfValid() {
         guard input.isValid, !timer.isFull else { return }
         let total = input.totalSeconds
-        if case .started(let id) = timer.start(minutes: total / 60, seconds: total % 60, note: input.note) {
-            focus.id = id
-        }
+        timer.start(minutes: total / 60, seconds: total % 60, note: input.note)
         input.clear()
-    }
-
-    private func pause(_ countdown: Countdown) {
-        focus.id = countdown.id
-        timer.pause(countdown.id)
-    }
-
-    private func resume(_ countdown: Countdown) {
-        focus.id = countdown.id
-        timer.resume(countdown.id)
-    }
-
-    private func cancel(_ countdown: Countdown) {
-        timer.cancel(countdown.id)
-        focus.id = nil
     }
 
     static func filterNumericInput(_ value: String, max: Int) -> String {
@@ -293,12 +314,12 @@ struct TimerPane: View {
 
     // MARK: Keyboard
 
-    /// Space / Esc / Return drive the ring's countdown while this pane shows, unless a text field is being edited
+    /// Return starts a new one. Space / Esc drive the countdown only when the big ring shows it:
+    /// with several on screen there's no telling which one they would hit.
     private func installKeyMonitor() {
         guard keyMonitor == nil else { return }
         let timer = self.timer
         let input = self.input
-        let focus = self.focus
         let start = startIfValid
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let window = event.window,
@@ -306,17 +327,15 @@ struct TimerPane: View {
                   window.attachedSheet == nil,
                   event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return event }
             let editingText = window.firstResponder is NSTextView
-            let current = timer.countdown(focus.id) ?? timer.nearest
+            let single = Self.listMode(timer) ? nil : timer.countdowns.first
             switch event.keyCode {
             case 49 where !editingText: // Space
-                guard let current else { return event }
-                // Keep the ring on this one, so a second Space resumes it instead of pausing the next
-                focus.id = current.id
-                current.isPaused ? timer.resume(current.id) : timer.pause(current.id)
+                guard let single else { return event }
+                single.isPaused ? timer.resume(single.id) : timer.pause(single.id)
                 return nil
-            case 53 where timer.countdowns.count == 1: // Escape: only when there is no doubt which one
-                if let current { timer.cancel(current.id) }
-                focus.id = nil
+            case 53: // Escape
+                guard let single else { return event }
+                timer.cancel(single.id)
                 return nil
             case 36 where !editingText && input.isValid && !timer.isFull: // Return
                 start()
@@ -331,12 +350,6 @@ struct TimerPane: View {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
     }
-}
-
-/// Which countdown the main window's ring follows. A reference type so the key monitor sees the current value.
-@MainActor
-private final class RingFocus: ObservableObject {
-    @Published var id: UUID?
 }
 
 // MARK: - Language Root

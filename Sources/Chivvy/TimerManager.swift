@@ -123,9 +123,42 @@ final class TimerManager: ObservableObject {
         changed()
     }
 
+    /// Rows that stay on screen briefly after leaving the board
+    struct Ghost: Identifiable, Equatable {
+        enum Kind { case cancelled, finished }
+        let countdown: Countdown
+        let kind: Kind
+        var id: UUID { countdown.id }
+    }
+
+    @Published private(set) var ghosts: [Ghost] = []
+    static let undoSeconds: TimeInterval = 5
+    static let finishFadeSeconds: TimeInterval = 1.5
+
+    /// Removes it now but keeps an "Undo" row for a few seconds
     func cancel(_ id: UUID) {
+        guard let countdown = board.items.first(where: { $0.id == id }) else { return }
         board.cancel(id)
+        addGhost(Ghost(countdown: countdown, kind: .cancelled), for: Self.undoSeconds)
         changed()
+    }
+
+    func undoCancel(_ id: UUID) {
+        guard let ghost = ghosts.first(where: { $0.id == id && $0.kind == .cancelled }) else { return }
+        ghosts.removeAll { $0.id == id }
+        if board.restore(ghost.countdown) {
+            // Finished during the undo window: the next tick raises its alert as usual
+            changed()
+            tick()
+        }
+    }
+
+    private func addGhost(_ ghost: Ghost, for seconds: TimeInterval) {
+        ghosts.removeAll { $0.id == ghost.id }
+        ghosts.append(ghost)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            self?.ghosts.removeAll { $0.id == ghost.id && $0.kind == ghost.kind }
+        }
     }
 
     func countdown(_ id: UUID?) -> Countdown? {
@@ -160,6 +193,7 @@ final class TimerManager: ObservableObject {
         let date = Date()
         let due = board.collectDue(now: date)
         if !due.isEmpty {
+            for c in due { addGhost(Ghost(countdown: c, kind: .finished), for: Self.finishFadeSeconds) }
             show(due, missed: CountdownBoard.wasMissed(due, now: date) ? .asleep : nil, at: date)
             changed()
             return

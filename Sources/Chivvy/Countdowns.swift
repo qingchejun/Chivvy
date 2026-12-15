@@ -100,6 +100,33 @@ struct CountdownBoard: Codable, Equatable {
         items.removeAll { $0.id == id }
     }
 
+    /// Puts a just-cancelled countdown back exactly as it was (its end time kept running meanwhile)
+    @discardableResult
+    mutating func restore(_ countdown: Countdown) -> Bool {
+        guard !isFull, !items.contains(where: { $0.id == countdown.id }) else { return false }
+        items.append(countdown)
+        return true
+    }
+
+    /// Row order for a list. `live` is already sorted by finish time; `ghosts` are rows still on screen
+    /// after leaving the board (cancelled with undo pending, or just finished).
+    /// While `frozen` (the pointer is over the list) rows keep their places so nothing moves under a click;
+    /// new rows go to the end. Otherwise live rows take their sorted order and ghosts stay where they were.
+    static func displayOrder(previous: [UUID], live: [UUID], ghosts: [UUID], frozen: Bool) -> [UUID] {
+        let present = Set(live).union(ghosts)
+        if frozen {
+            let kept = previous.filter { present.contains($0) }
+            let keptSet = Set(kept)
+            return kept + (live + ghosts).filter { !keptSet.contains($0) }
+        }
+        var order = live
+        for ghost in ghosts {
+            let index = previous.firstIndex(of: ghost) ?? order.count
+            order.insert(ghost, at: min(index, order.count))
+        }
+        return order
+    }
+
     /// Running ones first, soonest to finish on top; paused ones after, in the order they were started
     var sorted: [Countdown] {
         let running = items.filter { !$0.isPaused }.sorted { $0.endDate! < $1.endDate! }
